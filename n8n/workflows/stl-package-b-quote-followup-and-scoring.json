@@ -1,0 +1,64 @@
+{
+  "name": "STL Sites - Package B Stop-on-Reply Quote Follow-Up",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "hours", "hoursInterval": 6 }]
+        }
+      },
+      "id": "b2000001-0000-4000-8000-000000000001",
+      "name": "Every 6 Hours Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($env.STL_API_BASE_URL || 'http://127.0.0.1:8788') + '/api/quotes/due' }}",
+        "options": { "timeout": 5000 }
+      },
+      "id": "b2000001-0000-4000-8000-000000000002",
+      "name": "Fetch Open Unreplied Quotes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const quotes = $input.first().json.due_quotes || [];\nreturn quotes\n  .filter((q) => q.status === 'open' && !q.customer_replied && !q.booked)\n  .map((q) => ({\n    json: {\n      quoteId: q.id,\n      customerName: q.customer_name,\n      phone: q.phone,\n      trade: q.trade,\n      message: `Hi ${q.customer_name}, checking in on your ${q.trade} estimate ($${q.amount_usd}). Reply YES if you'd like us to lock in a slot this week.`\n    }\n  }));"
+      },
+      "id": "b2000001-0000-4000-8000-000000000003",
+      "name": "Stop-on-Reply Filter & Message Builder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.STL_API_BASE_URL || 'http://127.0.0.1:8788') + '/api/quotes/sweep' }}",
+        "options": { "timeout": 5000 }
+      },
+      "id": "b2000001-0000-4000-8000-000000000004",
+      "name": "Record Follow-Up Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 300]
+    }
+  ],
+  "connections": {
+    "Every 6 Hours Trigger": {
+      "main": [[{ "node": "Fetch Open Unreplied Quotes", "type": "main", "index": 0 }]]
+    },
+    "Fetch Open Unreplied Quotes": {
+      "main": [[{ "node": "Stop-on-Reply Filter & Message Builder", "type": "main", "index": 0 }]]
+    },
+    "Stop-on-Reply Filter & Message Builder": {
+      "main": [[{ "node": "Record Follow-Up Status", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

@@ -1,0 +1,5 @@
+.DS_Store
+__pycache__/
+*.pyc
+stl_demo.db
+READY_TO_SCHEDULE_EMAIL_STL.md
